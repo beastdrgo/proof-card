@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Proof card</title>
+<meta name="claude:search" content="A proof card that checks the skills on a developer's CV against their public GitHub code. Each skill is marked shown, partly shown or not public, with the file, line and code behind it. Also shows which repositories were counted and why. Black, white and red board layout.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#0a0a0a,#f4f4f4);--dim:light-dark(#5c5c5c,#a8a8a8);--line:light-dark(#d9d9d9,#333);--red:light-dark(#e4002b,#ff4d67);--fill:light-dark(#f3f3f3,#1b1b1b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,Helvetica,Arial,sans-serif;overflow-x:clip}
+.w{max-width:1240px;margin:auto;padding:0 20px}
+h1,h2,h3,p{margin:0}h1,h2{font-weight:800;font-stretch:112%;line-height:1.05;letter-spacing:-.02em}h2{font-size:32px}
+a{color:inherit;text-underline-offset:3px}:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.dim{color:var(--dim)}code{overflow-wrap:anywhere}
+.m{flex:none;width:16px;height:16px;border:2px solid currentColor;border-radius:50%}.m.shown{background:currentColor}.m.partly{background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.top{border-top:14px solid var(--ink);padding-top:18px}
+.who{display:flex;flex-wrap:wrap;gap:4px 24px;justify-content:space-between}
+.sum{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 28px;align-items:end;margin:14px 0 20px}
+.big{font-size:clamp(88px,17vw,184px);font-weight:800;font-stretch:112%;line-height:.8;letter-spacing:-.06em;color:var(--red)}
+.sum h1{font-size:clamp(28px,4.6vw,48px);max-width:16ch}
+.key{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:12px}.key span{display:flex;align-items:center;gap:8px}
+form{border-top:2px solid var(--ink);padding:16px 0 20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px}
+form label{display:block;font-weight:600}form .full{grid-column:1/-1}
+input{display:block;width:100%;min-height:44px;font:inherit;padding:8px 10px;margin-top:4px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:0}
+.go{min-height:46px;padding:0 24px;font:inherit;font-weight:700;border:0;background:var(--red);color:light-dark(#fff,#0e0e0e);cursor:pointer}.go:disabled{opacity:.5}
+@media(max-width:560px){form{grid-template-columns:minmax(0,1fr)}.sum{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="w top">
+<div class="who"><strong id="name"></strong><span class="dim" id="when"></span></div>
+<div class="sum"><div class="big" id="big"></div><div><h1 id="head"></h1><div class="key" id="key"></div></div></div>
+<!--LIVE--><form id="f"><label>GitHub username<input id="user" required autocomplete="off" placeholder="octocat"></label><label>Other names on their commits (optional)<input id="names" autocomplete="off"></label><label class="full">Skills to check, with commas between<input id="skills" required></label><div class="full"><button class="go" id="go">Check this person</button> <span id="msg" role="status"></span></div></form><!--/LIVE-->
+</header>
+<style>
+.board{display:grid;grid-template-columns:minmax(260px,5fr) minmax(0,8fr);border-top:4px solid var(--ink)}
+#list{border-right:1px solid var(--line);padding-right:20px}
+#list button{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:4px 10px;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;font-weight:600;text-align:left;cursor:pointer}
+#list button span:last-child{margin-left:auto;font-weight:400;font-size:14px;color:var(--dim)}
+#list button:hover{background:var(--fill)}#list button[aria-pressed=true]{background:var(--ink);color:var(--bg)}#list button[aria-pressed=true] span:last-child{color:inherit}
+#pane{padding:20px 0 28px 28px}.in{position:sticky;top:16px}
+#pane h2{font-size:clamp(30px,4vw,44px)}#pane .st{margin:8px 0 18px;font-size:18px}
+.ev{border-top:2px solid var(--ink);padding:12px 0 18px}.ev p{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px}
+pre{margin:8px 0;padding:12px 14px;background:var(--fill);font:14px/1.55 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto}
+.ask{border-top:2px solid var(--red);padding-top:12px}.ask b{color:var(--red)}
+@media(max-width:700px){.board{grid-template-columns:minmax(0,1fr)}#list{border:0;padding:0;display:flex;gap:6px;overflow-x:auto;padding:12px 0}#list button{flex:none;width:auto;border:1px solid var(--line)}#list button span:last-child{display:none}#pane{padding:12px 0 28px}}
+</style>
+<main class="w"><section class="board"><div id="list"></div><div id="pane" aria-live="polite"><div class="in" id="in"></div></div></section></main>
+<style>
+.own{padding-top:24px;padding-bottom:40px}.own h2{border-top:4px solid var(--ink);padding-top:22px}.own>p{max-width:66ch;margin:10px 0 18px}
+#repos{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:0 28px}
+#repos div{border-top:1px solid var(--line);padding:10px 0 14px}#repos .no{border-top:3px solid var(--red)}#repos .no b{color:var(--red)}#repos a{font-weight:700;overflow-wrap:anywhere}
+.how{background:var(--ink);color:var(--bg);padding:32px 0 40px}.how .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px 32px;margin-top:18px}.how h3{font-size:18px}
+</style>
+<section class="w own"><h2 id="oh"></h2><p>A repository on someone's profile isn't always their work, so this is checked before any skill is counted.</p><div id="repos"></div></section>
+<footer class="how"><div class="w"><h2>How it decides</h2><div class="g">
+<div><h3>Rules, not AI</h3><p>Each skill has a fixed rule, such as a line that calls the Gemini API. The same code always gets the same result.</p></div>
+<div><h3>Private work isn't a mark against anyone</h3><p>"Not public" means there's nothing to see, not that the person can't do it. It becomes a question for the call.</p></div>
+<div><h3>What it can't tell</h3><p>It can't see how good the code is, or how much an AI tool helped. It reads up to 24 code files in each repository, so it can miss things.</p></div>
+<div><h3>A person decides</h3><p>There's no score and no ranking. The card gives an interviewer a place to start.</p></div></div>
+<p style="margin-top:24px">An independent demo by <a href="https://mohammedafzalportfolio.vercel.app">Mohammed Afzal</a>.</p></div></footer>
+<script>// Proof card checker. No AI: every result comes from a rule you can read here.
+const isCode = p => /\.(jsx?|tsx?|mjs|py|java|sql)$/i.test(p);
+const SKIP = /(^|\/)(node_modules|dist|build|\.next|vendor|public)\/|\.min\.|package-lock|\.config\./i;
+
+// code: a line that shows the skill in use. pkg: a dependency that only hints at it. file: a file name that shows it.
+const RULES = {
+  'JavaScript': { file: /\.(jsx?|mjs)$/i },
+  'TypeScript': { file: /\.tsx?$/i },
+  'Python': { file: /\.py$/i },
+  'Java': { file: /\.java$/i },
+  'SQL': { code: /\bSELECT\b.+\bFROM\b|\bINSERT INTO\b|\bCREATE TABLE\b/ },
+  'React': { code: /\buse(State|Effect|Memo|Reducer)\(/, pkg: /^react$/ },
+  'Next.js': { code: /from ['"]next\/|\bNextResponse\b/, pkg: /^next$/ },
+  'Tailwind CSS': { code: /className="[^"]*\b(flex|grid)\b[^"]*\b(px|py|p|gap|text|bg)-/, pkg: /^tailwindcss$/ },
+  'Node.js': { code: /require\(['"](express|fs|http|path)['"]\)|from ['"](node:|fs|path|express)/ },
+  'Express': { code: /\bexpress\(\)|express\.Router\(/, pkg: /^express$/ },
+  'REST APIs': { code: /\brouter\.(get|post|put|patch|delete)\(|export async function (GET|POST|PUT|PATCH|DELETE)\b/ },
+  'Supabase': { code: /\bsupabase\w*\s*\.(from|auth|rpc|storage|channel)\b|createClient\(/, pkg: /^@supabase\// },
+  'Firebase': { code: /from ['"]firebase\/|initializeApp\(/, pkg: /^firebase/ },
+  'MySQL': { code: /require\(['"]mysql2?|from ['"]mysql2?/, pkg: /^mysql2?$/ },
+  'Gemini API': { code: /generativelanguage\.googleapis|GoogleGenAI|GoogleGenerativeAI/, pkg: /^@google\/gen/ },
+  'OpenAI API': { code: /api\.openai\.com|new OpenAI\(/, pkg: /^openai$/ },
+  'Claude Code': { hint: /(^|\/)CLAUDE\.md$/ },
+  'Power BI': { file: /\.pbix$/i }
+};
+
+const same = (a, names) => { a = (a || '').trim().toLowerCase(); return !!a && names.some(n => n && (n === a || (n.length > 5 && a.includes(n)))); };
+
+// Whose work is it? Runs before any skill is counted.
+function ownership({ commits, license, readme, user, names }) {
+  const mine = commits.filter(c => c.login?.toLowerCase() === user.toLowerCase() || same(c.name, names)).length;
+  const total = commits.length;
+  const holder = (license || '').match(/copyright\s*(?:\(c\)|©)\s*[\d\-, ]*\s*(.+)/i)?.[1]?.trim();
+  const origin = (readme || '').match(/github\.com\/([\w-]+)\/[\w.-]+\/graphs\/contributors/i)?.[1];
+  if (!mine) return { kind: 'other', mine, total, why: total === 1 ? 'Its only commit is by someone else' : `None of the ${total} commits read are by this person` };
+  if (holder && !/[\[<]|your name/i.test(holder) && !same(holder, [user.toLowerCase(), ...names]))
+    return { kind: 'other', mine, total, why: 'The licence names a different author' };
+  if (origin && origin.toLowerCase() !== user.toLowerCase())
+    return { kind: 'other', mine, total, why: "The README points to someone else's project" };
+  return mine / total >= .5 ? { kind: 'own', mine, total } : { kind: 'team', mine, total };
+}
+
+function pickFiles(tree) {
+  const score = p => (/(api|route|server|controller|db|supabase|lib|services?)/i.test(p) ? 3 : 0) + (/\.sql$/.test(p) ? 3 : 0) + (/(page|app|component)/i.test(p) ? 1 : 0) - p.split('/').length * .1;
+  return tree.filter(f => isCode(f.path) && !SKIP.test(f.path) && f.size < 150000 && f.size > 60)
+    .sort((a, b) => score(b.path) - score(a.path)).slice(0, 24).map(f => f.path);
+}
+
+// One repository -> { skill: {level, path, line, code} }
+function readRepo({ tree, texts }) {
+  const out = {}, paths = tree.map(f => f.path).filter(p => !SKIP.test(p));
+  const deps = Object.entries(texts).filter(([p]) => /package\.json$/.test(p)).flatMap(([p, t]) => { try { const j = JSON.parse(t); return Object.keys({ ...j.dependencies, ...j.devDependencies }).map(d => [d, p]); } catch { return []; } });
+  for (const [skill, r] of Object.entries(RULES)) {
+    if (r.file) {
+      const hits = paths.filter(p => r.file.test(p));
+      if (hits.length) {
+        const p = hits.find(p => texts[p]) || hits[0], lines = (texts[p] || '').split('\n');
+        const i = Math.max(0, lines.findIndex(l => /function |=>|class |def /.test(l)));
+        out[skill] = { level: hits.length < 3 ? 1 : 2, path: p, line: i + 1, code: lines.slice(i, i + 5).join('\n'), ...(hits.length < 3 && { why: `Only ${hits.length} file${hits.length > 1 ? 's' : ''} in this repository` }) };
+      }
+      continue;
+    }
+    if (r.code) for (const [p, t] of Object.entries(texts)) {
+      if (!isCode(p)) continue;
+      const lines = t.split('\n'), i = lines.findIndex(l => r.code.test(l) && !/^\s*(\/\/|\*|#|--)/.test(l));
+      if (i >= 0) { out[skill] = { level: 2, path: p, line: i + 1, code: lines.slice(Math.max(0, i - 1), i + 4).join('\n') }; break; }
+    }
+    if (out[skill]) continue;
+    const d = r.pkg && deps.find(([d]) => r.pkg.test(d));
+    if (d) { const L = texts[d[1]].split('\n'), i = L.findIndex(l => l.includes(`"${d[0]}"`)); out[skill] = { level: 1, path: d[1], line: i + 1, code: L[i].trim(), why: 'Installed, but no line using it was found' }; }
+    const h = r.hint && paths.find(p => r.hint.test(p));
+    if (h) out[skill] = { level: 1, path: h, line: 1, code: (texts[h] || '').split('\n').slice(0, 4).join('\n'), why: 'A settings file for the tool is there, which hints at use' };
+  }
+  return out;
+}
+
+// io.json(url) and io.text(url) are passed in, so the same code runs in a browser or in Node.
+async function checkPerson({ user, names = [], skills, repos, io, onStep = () => {} }) {
+  const api = 'https://api.github.com';
+  if (!repos) {
+    const me = await io.json(`${api}/users/${user}`);
+    if (me.name) names = [...names, me.name];
+    repos = await io.json(`${api}/users/${user}/repos?per_page=100&sort=pushed`);
+  }
+  names = [...new Set([user, ...names].map(n => n.trim().toLowerCase()).filter(Boolean))];
+  const list = repos.filter(r => r.size > 5).slice(0, 20), done = [];
+  for (const r of list) {
+    onStep(r.name, done.length, list.length);
+    try {
+      const base = `${api}/repos/${user}/${r.name}`;
+      const [cs, tr] = await Promise.all([io.json(`${base}/commits?per_page=100&sha=${encodeURIComponent(r.default_branch)}`), io.json(`${base}/git/trees/${encodeURIComponent(r.default_branch)}?recursive=1`)]);
+      const sha = cs[0].sha, tree = tr.tree.filter(f => f.type === 'blob');
+      const raw = p => `https://raw.githubusercontent.com/${user}/${r.name}/${sha}/${p.split('/').map(encodeURIComponent).join('/')}`;
+      const extra = tree.map(f => f.path).filter(p => /^(readme\.md|license(\.\w+)?|claude\.md)$/i.test(p) || (/(^|\/)package\.json$/.test(p) && p.split('/').length < 4));
+      const texts = {};
+      await Promise.all([...pickFiles(tree), ...extra].map(async p => { try { texts[p] = await io.text(raw(p)); } catch {} }));
+      const get = re => texts[Object.keys(texts).find(p => re.test(p))];
+      const own = ownership({ user, names, license: get(/^license/i), readme: get(/^readme/i), commits: cs.map(c => ({ login: c.author?.login, name: c.commit.author.name })) });
+      done.push({ name: r.name, url: `https://github.com/${user}/${r.name}`, live: r.homepage || '', last: cs[0].commit.author.date.slice(0, 10), sha, files: tree.length, ...own, found: own.kind === 'other' ? {} : readRepo({ tree, texts }) });
+    } catch (e) { done.push({ name: r.name, kind: 'unread', why: String(e.message || e), found: {} }); }
+  }
+  if (list.length && done.filter(r => r.kind === 'unread').length > list.length / 2) throw new Error('GitHub refused most requests. Its free limit is 60 an hour, so try again later.');
+  const results = skills.map(skill => {
+    const ev = done.filter(r => r.found[skill]).map(r => ({ repo: r.name, kind: r.kind, last: r.last, ...r.found[skill], link: `${r.url}/blob/${r.sha}/${r.found[skill].path}#L${r.found[skill].line}` }))
+      .sort((a, b) => (b.kind === 'own') - (a.kind === 'own') || b.level - a.level || b.last.localeCompare(a.last));
+    const best = ev.some(e => e.kind === 'own' && e.level === 2) ? 'shown' : ev.length ? 'partly' : RULES[skill] ? 'none' : 'norule';
+    return { skill, status: best, evidence: ev.slice(0, 3), repos: ev.length };
+  });
+  return { user, checked: new Date().toISOString().slice(0, 10), results, repos: done.map(({ found, ...r }) => r) };
+}
+if (typeof module !== 'undefined') module.exports = { checkPerson, ownership, readRepo, RULES };
+</script>
+<script>{
+let card={"user": "beastdrgo", "checked": "2026-12-29", "results": [{"skill": "JavaScript", "status": "shown", "evidence": [{"repo": "ai-job-hunt", "kind": "own", "last": "2026-12-21", "level": 2, "path": "app/layout.js", "line": 15, "code": "export default function RootLayout({ children }) {\n  return (\n    \u003chtml lang=\"en\">\n      \u003cbody>\n        \u003cdiv className=\"sky\" aria-hidden=\"true\">", "link": "https://github.com/beastdrgo/ai-job-hunt/blob/bfd2821d89eb4440c3635b755a86c28ee63ac580/app/layout.js#L15"}, {"repo": "growplus-site", "kind": "own", "last": "2026-10-03", "level": 2, "path": "src/App.jsx", "line": 31, "code": "export default function App() {\n    const WHATSAPP_URL = \"https://wa.me/919686975553\"\n    return (\n        \u003cdiv className=\"bg-background text-foreground min-h-screen font-body selection:bg-primary selection:text-white\">\n            \u003cNavbar />", "link": "https://github.com/beastdrgo/growplus-site/blob/8fcbd84d3d25a840287d193b94871c167729d976/src/App.jsx#L31"}, {"repo": "invoice-management-system", "kind": "own", "last": "2026-08-13", "level": 2, "path": "backend/src/config/db.js", "line": 13, "code": "pool.on('connect', () => {\n  console.log('Connected to PostgreSQL database');\n});\n\npool.on('error', (err) => {", "link": "https://github.com/beastdrgo/invoice-management-system/blob/040e9d62b4e4f5bdc100015b0596e8de8d9efddb/backend/src/config/db.js#L13"}], "repos": 8}, {"skill": "TypeScript", "status": "shown", "evidence": [{"repo": "calo", "kind": "own", "last": "2026-09-16", "level": 2, "path": "app/api/chat/route.ts", "line": 16, "code": "function fallbackEstimate(text: string): {\n  reply: string;\n  totalCalories: number;\n  protein: number;\n  carbs: number;", "link": "https://github.com/beastdrgo/calo/blob/9c412c4e2b7c2fe1e3beb6f10c62329c1d780489/app/api/chat/route.ts#L16"}, {"repo": "snowspoon", "kind": "own", "last": "2026-09-14", "level": 2, "path": "src/app/(site)/layout.tsx", "line": 6, "code": "export default async function SiteLayout({\n  children,\n}: {\n  children: React.ReactNode;\n}) {", "link": "https://github.com/beastdrgo/snowspoon/blob/5989cf30e4494fc49be1101e7160a4d7ee4fd2a4/src/app/(site)/layout.tsx#L6"}, {"repo": "MFEST", "kind": "own", "last": "2026-08-30", "level": 2, "path": "src/app/(auth)/layout.tsx", "line": 1, "code": "export default function AuthLayout({ children }: { children: React.ReactNode }) {\n  return (\n    \u003cdiv className=\"min-h-screen flex items-center justify-center islamic-pattern-bg p-4\">\n      \u003cdiv className=\"absolute inset-0 bg-gradient-to-br from-emerald-50/80 via-white/60 to-gold-50/80\" />\n      \u003cdiv className=\"relative z-10 w-full max-w-md\">", "link": "https://github.com/beastdrgo/MFEST/blob/c421b47ea01b41250a8e4d25d6c50c89f79b9caf/src/app/(auth)/layout.tsx#L1"}], "repos": 7}, {"skill": "React", "status": "shown", "evidence": [{"repo": "ai-job-hunt", "kind": "own", "last": "2026-12-21", "level": 2, "path": "app/page.js", "line": 24, "code": "export default function Home() {\n  const [session, setSession] = useState(null);\n  const [ready, setReady] = useState(false);\n\n  useEffect(() => {", "link": "https://github.com/beastdrgo/ai-job-hunt/blob/bfd2821d89eb4440c3635b755a86c28ee63ac580/app/page.js#L24"}, {"repo": "growplus-site", "kind": "own", "last": "2026-10-03", "level": 2, "path": "src/components/BrandWorkCarousel.jsx", "line": 19, "code": "export default function BrandWorkCarousel({ onSelect }) {\n    const [active, setActive] = React.useState(0)\n    const activeClient = featured[active]\n\n    const next = () => setActive((value) => (value + 1) % featured.length)", "link": "https://github.com/beastdrgo/growplus-site/blob/8fcbd84d3d25a840287d193b94871c167729d976/src/components/BrandWorkCarousel.jsx#L19"}, {"repo": "calo", "kind": "own", "last": "2026-09-16", "level": 2, "path": "app/page.tsx", "line": 28, "code": "  });\n  const [chatInput, setChatInput] = useState('');\n  const [isAiThinking, setIsAiThinking] = useState(false);\n  const [showProfileModal, setShowProfileModal] = useState(false);\n  const [showManualAddModal, setShowManualAddModal] = useState(false);", "link": "https://github.com/beastdrgo/calo/blob/9c412c4e2b7c2fe1e3beb6f10c62329c1d780489/app/page.tsx#L28"}], "repos": 10}, {"skill": "Next.js", "status": "shown", "evidence": [{"repo": "calo", "kind": "own", "last": "2026-09-16", "level": 2, "path": "app/page.tsx", "line": 3, "code": "import React, { useState, useEffect, useRef, useCallback } from 'react';\nimport Link from 'next/link';\nimport { AppStorage, UserData, FoodItem, ChatMessage, DEFAULT_STORAGE } from '@/lib/types';\nimport { calculateBMI, calculateTDEE, calculateProteinTarget } from '@/lib/nutrition';\n", "link": "https://github.com/beastdrgo/calo/blob/9c412c4e2b7c2fe1e3beb6f10c62329c1d780489/app/page.tsx#L3"}, {"repo": "snowspoon", "kind": "own", "last": "2026-09-14", "level": 2, "path": "src/app/layout.tsx", "line": 2, "code": "import type { Metadata } from \"next\";\nimport { Poppins, Manrope } from \"next/font/google\";\nimport \"./globals.css\";\nimport { Providers } from \"@/components/providers\";\n", "link": "https://github.com/beastdrgo/snowspoon/blob/5989cf30e4494fc49be1101e7160a4d7ee4fd2a4/src/app/layout.tsx#L2"}, {"repo": "MFEST", "kind": "own", "last": "2026-08-30", "level": 2, "path": "src/lib/supabase/server.ts", "line": 2, "code": "import { createServerClient } from '@supabase/ssr';\nimport { cookies } from 'next/headers';\n\nexport async function createClient() {\n  const cookieStore = await cookies();", "link": "https://github.com/beastdrgo/MFEST/blob/c421b47ea01b41250a8e4d25d6c50c89f79b9caf/src/lib/supabase/server.ts#L2"}], "repos": 7}, {"skill": "Tailwind CSS", "status": "shown", "evidence": [{"repo": "growplus-site", "kind": "own", "last": "2026-10-03", "level": 2, "path": "src/components/Services.jsx", "line": 18, "code": "            \u003cdiv className=\"container mx-auto max-w-[1440px] px-6 md:px-12\">\n                \u003cInView className=\"grid lg:grid-cols-[.75fr_1.25fr] gap-12 lg:gap-24 mb-16\">\n                    \u003cdiv>\n                        \u003cspan className=\"gp-eyebrow\">What we do\u003c/span>\n                        \u003ch2 className=\"mt-5 font-heading text-5xl md:text-6xl font-extrabold tracking-[-.045em] leading-[.95] text-gp-black\">One team.\u003cbr />\u003cspan className=\"text-primary italic\">Many ways\u003c/span>\u003cbr />to grow.\u003c/h2>", "link": "https://github.com/beastdrgo/growplus-site/blob/8fcbd84d3d25a840287d193b94871c167729d976/src/components/Services.jsx#L18"}, {"repo": "calo", "kind": "own", "last": "2026-09-16", "level": 2, "path": "app/page.tsx", "line": 486, "code": "  return (\n    \u003cdiv className=\"min-h-screen flex flex-col selection:bg-[#FFE600] selection:text-black\">\n      {/* Toast Alert */}\n      {successToast && (\n        \u003cdiv className=\"fixed top-4 right-4 z-50 nb-badge bg-[#05F175] text-black text-sm px-4 py-2 border-3 border-black shadow-[4px_4px_0px_0px_#000] animate-in slide-in-from-top-3\">", "link": "https://github.com/beastdrgo/calo/blob/9c412c4e2b7c2fe1e3beb6f10c62329c1d780489/app/page.tsx#L486"}, {"repo": "snowspoon", "kind": "own", "last": "2026-09-14", "level": 2, "path": "src/app/(site)/page.tsx", "line": 37, "code": "        \u003cReveal>\n          \u003cdiv className=\"card flex flex-col items-center gap-4 rounded-[2rem] px-6 py-12 text-center sm:py-14\">\n            \u003cspan className=\"chip bg-brand-soft text-brand\">🍨 Our full menu\u003c/span>\n            \u003ch2 className=\"font-display text-3xl font-extrabold text-ink sm:text-4xl\">\n              Explore our full menu", "link": "https://github.com/beastdrgo/snowspoon/blob/5989cf30e4494fc49be1101e7160a4d7ee4fd2a4/src/app/(site)/page.tsx#L37"}], "repos": 8}, {"skill": "Node.js", "status": "shown", "evidence": [{"repo": "calo", "kind": "own", "last": "2026-09-16", "level": 2, "path": "lib/storage.ts", "line": 2, "code": "import 'server-only';\nimport fs from 'fs';\nimport path from 'path';\nimport os from 'os';\nimport { AppStorage, DEFAULT_STORAGE } from './types';", "link": "https://github.com/beastdrgo/calo/blob/9c412c4e2b7c2fe1e3beb6f10c62329c1d780489/lib/storage.ts#L2"}, {"repo": "invoice-management-system", "kind": "own", "last": "2026-08-13", "level": 2, "path": "backend/src/routes/dashboard.js", "line": 1, "code": "const express = require('express');\nconst router = express.Router();\nconst controller = require('../controllers/dashboardController');\n", "link": "https://github.com/beastdrgo/invoice-management-system/blob/040e9d62b4e4f5bdc100015b0596e8de8d9efddb/backend/src/routes/dashboard.js#L1"}], "repos": 2}, {"skill": "Express", "status": "shown", "evidence": [{"repo": "invoice-management-system", "kind": "own", "last": "2026-08-13", "level": 2, "path": "backend/src/routes/dashboard.js", "line": 2, "code": "const express = require('express');\nconst router = express.Router();\nconst controller = require('../controllers/dashboardController');\n\nrouter.get('/stats', controller.getStats);", "link": "https://github.com/beastdrgo/invoice-management-system/blob/040e9d62b4e4f5bdc100015b0596e8de8d9efddb/backend/src/routes/dashboard.js#L2"}], "repos": 1}, {"skill": "REST APIs", "status": "shown", "evidence": [{"repo": "calo", "kind": "own", "last": "2026-09-16", "level": 2, "path": "app/api/users/route.ts", "line": 5, "code": "\nexport async function GET() {\n  try {\n    const storage = getStorage();\n    return NextResponse.json(storage);", "link": "https://github.com/beastdrgo/calo/blob/9c412c4e2b7c2fe1e3beb6f10c62329c1d780489/app/api/users/route.ts#L5"}, {"repo": "invoice-management-system", "kind": "own", "last": "2026-08-13", "level": 2, "path": "backend/src/routes/dashboard.js", "line": 5, "code": "\nrouter.get('/stats', controller.getStats);\n\nmodule.exports = router;\n", "link": "https://github.com/beastdrgo/invoice-management-system/blob/040e9d62b4e4f5bdc100015b0596e8de8d9efddb/backend/src/routes/dashboard.js#L5"}], "repos": 2}, {"skill": "SQL", "status": "shown", "evidence": [{"repo": "MFEST", "kind": "own", "last": "2026-08-30", "level": 2, "path": "supabase/full_setup.sql", "line": 16, "code": "-- ============================================================\nCREATE TABLE IF NOT EXISTS profiles (\n  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,\n  email TEXT NOT NULL,\n  full_name TEXT NOT NULL,", "link": "https://github.com/beastdrgo/MFEST/blob/c421b47ea01b41250a8e4d25d6c50c89f79b9caf/supabase/full_setup.sql#L16"}, {"repo": "invoice-management-system", "kind": "own", "last": "2026-08-13", "level": 2, "path": "database/init.sql", "line": 9, "code": "\nCREATE TABLE IF NOT EXISTS customers (\n    id          SERIAL PRIMARY KEY,\n    name        VARCHAR(150) NOT NULL,\n    email       VARCHAR(150) NOT NULL,", "link": "https://github.com/beastdrgo/invoice-management-system/blob/040e9d62b4e4f5bdc100015b0596e8de8d9efddb/database/init.sql#L9"}], "repos": 2}, {"skill": "Supabase", "status": "shown", "evidence": [{"repo": "ai-job-hunt", "kind": "own", "last": "2026-12-21", "level": 2, "path": "lib/supabase.js", "line": 10, "code": "export const supabase = configured\n  ? createClient(url, key, { auth: { persistSession: true, detectSessionInUrl: true, flowType: \"pkce\" } })\n  : null;\n\nexport const OWNER_EMAIL = (process.env.NEXT_PUBLIC_OWNER_EMAIL || \"\").toLowerCase();", "link": "https://github.com/beastdrgo/ai-job-hunt/blob/bfd2821d89eb4440c3635b755a86c28ee63ac580/lib/supabase.js#L10"}, {"repo": "snowspoon", "kind": "own", "last": "2026-09-14", "level": 2, "path": "src/lib/admin/api.ts", "line": 50, "code": "export async function uploadImage(file: File, folder = \"menu\"): Promise\u003cstring> {\n  const supabase = createClient();\n  const optimized = await compressImage(file);\n  const compressed = optimized !== file;\n  const ext = compressed ? \"jpg\" : file.name.split(\".\").pop()?.toLowerCase() || \"jpg\";", "link": "https://github.com/beastdrgo/snowspoon/blob/5989cf30e4494fc49be1101e7160a4d7ee4fd2a4/src/lib/admin/api.ts#L50"}, {"repo": "MFEST", "kind": "own", "last": "2026-08-30", "level": 2, "path": "src/lib/supabase/client.ts", "line": 3, "code": "\nexport function createClient() {\n  return createBrowserClient(\n    process.env.NEXT_PUBLIC_SUPABASE_URL!,\n    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!", "link": "https://github.com/beastdrgo/MFEST/blob/c421b47ea01b41250a8e4d25d6c50c89f79b9caf/src/lib/supabase/client.ts#L3"}], "repos": 3}, {"skill": "Gemini API", "status": "shown", "evidence": [{"repo": "calo", "kind": "own", "last": "2026-09-16", "level": 2, "path": "app/api/chat/route.ts", "line": 160, "code": "\n          const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${API_KEY}`;\n          const response = await fetch(API_URL, {\n            method: 'POST',\n            signal: controller.signal,", "link": "https://github.com/beastdrgo/calo/blob/9c412c4e2b7c2fe1e3beb6f10c62329c1d780489/app/api/chat/route.ts#L160"}], "repos": 1}, {"skill": "OpenAI API", "status": "none", "evidence": [], "repos": 0}, {"skill": "Claude Code", "status": "partly", "evidence": [{"repo": "calo", "kind": "own", "last": "2026-09-16", "level": 1, "path": "CLAUDE.md", "line": 1, "code": "@AGENTS.md\n", "why": "A settings file for the tool is there, which hints at use", "link": "https://github.com/beastdrgo/calo/blob/9c412c4e2b7c2fe1e3beb6f10c62329c1d780489/CLAUDE.md#L1"}, {"repo": "MFEST", "kind": "own", "last": "2026-08-30", "level": 1, "path": "CLAUDE.md", "line": 1, "code": "@AGENTS.md\n", "why": "A settings file for the tool is there, which hints at use", "link": "https://github.com/beastdrgo/MFEST/blob/c421b47ea01b41250a8e4d25d6c50c89f79b9caf/CLAUDE.md#L1"}], "repos": 2}, {"skill": "Firebase", "status": "none", "evidence": [], "repos": 0}, {"skill": "MySQL", "status": "none", "evidence": [], "repos": 0}, {"skill": "Python", "status": "partly", "evidence": [{"repo": "Afzal-OS", "kind": "own", "last": "2026-08-19", "level": 1, "path": "scripts/make-icons.py", "line": 5, "code": "def new(): \n    im=Image.new(\"RGBA\",(S,S),(0,0,0,0)); return im, ImageDraw.Draw(im)\ndef save(im,name):\n    im=im.resize((S*SCALE,S*SCALE),Image.NEAREST)\n    im.save(f\"{OUT}/{name}.png\")", "why": "Only 1 file in this repository", "link": "https://github.com/beastdrgo/Afzal-OS/blob/35c4162d5c1c4fe52cf509018d6f4560536e2909/scripts/make-icons.py#L5"}, {"repo": "Smart-Mobile-Based-Driving-Behaviour-Risk-Monitoring-System", "kind": "team", "last": "2026-07-18", "level": 2, "path": "backend/app/api/routes/auth.py", "line": 1, "code": "", "link": "https://github.com/beastdrgo/Smart-Mobile-Based-Driving-Behaviour-Risk-Monitoring-System/blob/f1474ea3b3e52bc8d1f055698f865899144f8680/backend/app/api/routes/auth.py#L1"}], "repos": 2}, {"skill": "Java", "status": "none", "evidence": [], "repos": 0}, {"skill": "Power BI", "status": "none", "evidence": [], "repos": 0}], "repos": [{"name": "hall-of-works", "url": "https://github.com/beastdrgo/hall-of-works", "live": "", "last": "2026-12-22", "sha": "04ae2d2e44952042b0994c4823455436f32fb08c", "files": 35, "kind": "own", "mine": 19, "total": 19}, {"name": "ai-job-hunt", "url": "https://github.com/beastdrgo/ai-job-hunt", "live": "", "last": "2026-12-21", "sha": "bfd2821d89eb4440c3635b755a86c28ee63ac580", "files": 8, "kind": "own", "mine": 4, "total": 4}, {"name": "growplus-site", "url": "https://github.com/beastdrgo/growplus-site", "live": "", "last": "2026-10-03", "sha": "8fcbd84d3d25a840287d193b94871c167729d976", "files": 125, "kind": "own", "mine": 81, "total": 100}, {"name": "calo", "url": "https://github.com/beastdrgo/calo", "live": "", "last": "2026-09-16", "sha": "9c412c4e2b7c2fe1e3beb6f10c62329c1d780489", "files": 28, "kind": "own", "mine": 2, "total": 2}, {"name": "snowspoon", "url": "https://github.com/beastdrgo/snowspoon", "live": "", "last": "2026-09-14", "sha": "5989cf30e4494fc49be1101e7160a4d7ee4fd2a4", "files": 101, "kind": "own", "mine": 15, "total": 15}, {"name": "MFEST", "url": "https://github.com/beastdrgo/MFEST", "live": "", "last": "2026-08-30", "sha": "c421b47ea01b41250a8e4d25d6c50c89f79b9caf", "files": 83, "kind": "own", "mine": 10, "total": 10}, {"name": "Afzal-OS", "url": "https://github.com/beastdrgo/Afzal-OS", "live": "", "last": "2026-08-19", "sha": "35c4162d5c1c4fe52cf509018d6f4560536e2909", "files": 60, "kind": "own", "mine": 3, "total": 3}, {"name": "invoice-management-system", "url": "https://github.com/beastdrgo/invoice-management-system", "live": "", "last": "2026-08-13", "sha": "040e9d62b4e4f5bdc100015b0596e8de8d9efddb", "files": 48, "kind": "own", "mine": 1, "total": 1}, {"name": "Smart-Mobile-Based-Driving-Behaviour-Risk-Monitoring-System", "url": "https://github.com/beastdrgo/Smart-Mobile-Based-Driving-Behaviour-Risk-Monitoring-System", "live": "", "last": "2026-07-18", "sha": "f1474ea3b3e52bc8d1f055698f865899144f8680", "files": 262, "kind": "team", "mine": 7, "total": 21}, {"name": "tripmyholidays", "url": "https://github.com/beastdrgo/tripmyholidays", "live": "", "last": "2026-04-26", "sha": "b212a686823f7492a4277658d7ab9b2fbfee313d", "files": 40, "kind": "own", "mine": 2, "total": 2}, {"name": "homely-bites", "url": "https://github.com/beastdrgo/homely-bites", "live": "", "last": "2026-04-15", "sha": "afa23c0800f51209ab9b72af231f9712ee700bb8", "files": 59, "kind": "own", "mine": 5, "total": 5}, {"name": "portfolio", "url": "https://github.com/beastdrgo/portfolio", "live": "", "last": "2026-04-07", "sha": "5dad72db14bf9b7dfcf74d485eb08631e278ac32", "files": 153, "kind": "own", "mine": 2, "total": 2}, {"name": "my-learning-journey-FULLSTACK-", "url": "https://github.com/beastdrgo/my-learning-journey-FULLSTACK-", "live": "", "last": "2025-07-27", "sha": "b29b375d166069358dd55fd3e148fba8a584d135", "files": 8, "kind": "own", "mine": 1, "total": 1}, {"name": "CODSOFT", "url": "https://github.com/beastdrgo/CODSOFT", "live": "", "last": "2025-07-10", "sha": "82c0ac234eb507b53442eeca63bf9063b63fdd51", "files": 26, "kind": "own", "mine": 26, "total": 26}, {"name": "portfolio-website2", "url": "https://github.com/beastdrgo/portfolio-website2", "live": "", "last": "2025-06-26", "sha": "7f387da12f8df4774fd25328dfb11365c94b6e32", "files": 20, "kind": "own", "mine": 8, "total": 8}], "label": "Mohammed Afzal, @beastdrgo"},sel=0;
+const $=i=>document.getElementById(i),e=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`);
+const W={shown:'Shown',partly:'Partly shown',none:'Not public',norule:'No rule yet'},plural=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+const day=s=>new Date(s+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+const cut=s=>{const L=String(s).split('\n'),n=Math.min(...L.filter(l=>l.trim()).map(l=>l.match(/^\s*/)[0].length));return L.map(l=>l.slice(n)).join('\n')};
+const url=u=>/^https:\/\/github\.com\//.test(u)?e(u):'#';
+const say={shown:"Used in code this person committed.",partly:"There's a sign of it, but not enough to call it shown.",none:"Nothing in public code. It may be in private or paid work.",norule:"The checker has no rule for this skill, so a person needs to look."};
+const ask=r=>{const x=r.evidence[0];return r.status==='shown'?`Open ${x.path.split('/').pop()} at line ${x.line}. What does this part do, and what would you change now?`:r.status==='partly'?`Where have you used ${r.skill} most, and which part did you write yourself?`:`Can you share your screen and show me something you made with ${r.skill}?`};
+function pane(){const r=card.results[sel];
+ $('in').innerHTML=`<h2>${e(r.skill)}</h2><p class="st"><b>${W[r.status]}.</b> ${say[r.status]}</p>`+r.evidence.map(x=>`<div class="ev"><p><b>${e(x.repo)}</b><span class="dim">${x.kind==='team'?'Team project, ':''}last change ${day(x.last)}</span></p>${x.why?`<p>${e(x.why)}</p>`:''}<pre>${e(cut(x.code))}</pre><a href="${url(x.link)}" target="_blank" rel="noopener"><code>${e(x.path)}</code>, line ${x.line}</a></div>`).join('')+`<div class="ask"><b>Ask on the call</b><p>${e(ask(r))}</p></div>`;
+ [...$('list').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===sel));
+ const L=$('list'),b=L.children[sel];if(b)L.scrollLeft=b.offsetLeft-L.offsetLeft-12}
+function draw(){const n=k=>card.results.filter(r=>r.status===k).length,by={own:0,team:1,other:2,unread:3};
+ $('name').textContent=card.label||'@'+card.user;$('when').textContent=`Checked ${day(card.checked)}`;$('big').textContent=n('shown');
+ $('head').textContent=`of ${card.results.length} skills shown in public code`;
+ $('key').innerHTML=['shown','partly','none','norule'].filter(n).map(k=>`<span><i class="m ${k}"></i>${n(k)} ${W[k].toLowerCase()}</span>`).join('');
+ $('list').innerHTML=card.results.map((r,i)=>`<button data-i="${i}"><i class="m ${r.status}"></i>${e(r.skill)}<span>${r.repos?plural(r.repos,'repo'):W[r.status]}</span></button>`).join('');
+ const no=card.repos.filter(r=>r.kind==='other').length;
+ $('oh').textContent=no?`${no} of ${card.repos.length} repositories weren't counted`:`All ${card.repos.length} repositories checked for authorship`;
+ $('repos').innerHTML=[...card.repos].sort((a,b)=>(b.kind==='other')-(a.kind==='other')||by[a.kind]-by[b.kind]).map(r=>`<div class="${r.kind==='other'?'no':''}"><a href="${url(r.url||'')}" target="_blank" rel="noopener">${e(r.name)}</a><br>${r.kind==='other'?`<b>Not counted.</b> ${e(r.why)}.`:r.kind==='unread'?"Couldn't be read.":`<span class="dim">${r.kind==='team'?'Team work: ':''}${r.mine} of ${plural(r.total,'commit')} by this person</span>`}</div>`).join('');
+ sel=Math.max(0,sel<card.results.length?sel:0);pane()}
+$('list').addEventListener('click',v=>{const b=v.target.closest('button');if(b){sel=+b.dataset.i;pane()}});
+if($('f')){$('skills').value=card.results.map(r=>r.skill).join(', ');
+ $('f').addEventListener('submit',async v=>{v.preventDefault();$('go').disabled=true;const say=t=>$('msg').textContent=t;say('Reading GitHub…');
+  const g=async u=>{const r=await fetch(u);if(r.status===404)throw Error('GitHub has no user with that name.');if(r.status===403||r.status===429)throw Error("GitHub's free limit of 60 requests an hour is used up. Try again later.");if(!r.ok)throw Error('GitHub answered with error '+r.status);return r};
+  const known=Object.keys(RULES),skills=[...new Set($('skills').value.split(',').map(s=>s.trim()).filter(Boolean).map(s=>known.find(k=>k.toLowerCase()===s.toLowerCase())||s))];
+  try{card=await checkPerson({user:$('user').value.trim().replace(/^@/,''),names:$('names').value.split(','),skills,io:{json:async u=>(await g(u)).json(),text:async u=>(await g(u)).text()},onStep:(n,i,t)=>say(`Reading ${n} (${i+1} of ${t})`)});sel=0;draw();say('Done.')}catch(x){say(x.message)}
+  $('go').disabled=false})}
+sel=Math.max(0,card.results.findIndex(r=>r.skill==='Gemini API'));draw();
+}</script></body></html>
